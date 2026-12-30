@@ -297,32 +297,9 @@ const barber_vip: Professional = {
       businessId: 'jhoel_cuts',
       calendarFeedUrl:
         'https://ghsecmooxmmodsgnwbvh.supabase.co/functions/v1/calendar-feed?token=48878751185480866b8822fd28a7e6da2618541ae38a5c8e61596856145b5be8',
-      timeSlots: [
-        '09:30',
-        '10:00',
-        '11:00',
-        '13:00',
-        '14:00',
-        '15:00',
-        '16:00',
-        '17:00',
-        '18:00',
-        '18:30',
-      ],
-      satTimeSlots: [
-        '08:00',
-        '09:00',
-        '09:30',
-        '10:00',
-        '11:00',
-        '13:00',
-        '14:00',
-        '15:00',
-        '16:00',
-        '17:00',
-        '18:00',
-        '18:30',
-      ],
+      // Sus horarios irregulares vivían acá en duro y no se podían editar
+      // desde el panel. Ahora están en schedule_settings.week_schedule, en
+      // modo manual — ver migration_horario_por_dia.sql.
     },
     
     {
@@ -473,32 +450,7 @@ const andres: Professional = {
   address: 'Edif. Central Park Collection 2',
   addressDetail: 'Piso 1, Oficina 2',
   schedule: ['Lun — Vie: 9:30 — 19:00'],
-  timeSlots: [
-    '09:30',
-    '10:00',
-    '11:00',
-    '13:00',
-    '14:00',
-    '15:00',
-    '16:00',
-    '17:00',
-    '18:00',
-    '18:30',
-  ],
-  satTimeSlots: [
-    '08:00',
-    '09:00',
-    '09:30',
-    '10:00',
-    '11:00',
-    '13:00',
-    '14:00',
-    '15:00',
-    '16:00',
-    '17:00',
-    '18:00',
-    '18:30',
-  ],
+  // Igual que Jhoel: los slots pasaron a schedule_settings.week_schedule.
 
   theme: {
     mode: 'light',

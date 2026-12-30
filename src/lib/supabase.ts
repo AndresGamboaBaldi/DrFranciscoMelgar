@@ -376,6 +376,14 @@ export async function getUpcomingBlocks(businessId: string): Promise<BlockedSlot
 
 export interface ScheduleSettings {
   business_id: string
+  /**
+   * Horario de los siete días. Es la fuente de verdad desde
+   * migration_horario_por_dia.sql; las columnas de abajo quedaron como
+   * proyección y como respaldo para las filas que nunca se guardaron con el
+   * panel nuevo. Para leerlo usá `horarioDe()` de lib/horarios, que resuelve
+   * ese respaldo solo.
+   */
+  week_schedule?: import('./horarios').HorarioSemanal | null
   work_days: number[]
   work_start: string
   work_end: string
@@ -403,7 +411,7 @@ export async function getScheduleSettings(businessId: string): Promise<ScheduleS
   const promise = supabase
     .from('schedule_settings')
     .select(
-      'business_id,work_days,work_start,work_end,sat_start,sat_end,sun_start,sun_end,break_start,break_end,slot_duration,min_advance,allow_cancel,require_payment,qr_image_url,payment_percentage',
+      'business_id,week_schedule,work_days,work_start,work_end,sat_start,sat_end,sun_start,sun_end,break_start,break_end,slot_duration,min_advance,allow_cancel,require_payment,qr_image_url,payment_percentage',
     )
     .eq('business_id', businessId)
     .maybeSingle()

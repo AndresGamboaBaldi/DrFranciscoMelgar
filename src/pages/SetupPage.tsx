@@ -393,19 +393,9 @@ export default function SetupPage() {
                   </div>
                 </div>
 
-                {s.timeSlots ? (
-                  <Panel title="Horarios de atención" desc="">
-                    <div style={{ padding: '1rem', border: '1px solid var(--color-rim)', background: 'var(--color-surface)', fontSize: '.85rem', color: 'var(--color-ink-dim)', lineHeight: 1.7 }}>
-                      <span style={{ color: 'var(--color-gold)', fontWeight: 500 }}>Horarios configurados manualmente.</span>
-                      <br />
-                      Los slots de este profesional están definidos directamente en el sistema y no se editan aquí.
-                    </div>
-                  </Panel>
-                ) : (
-                  <Panel title="Horarios de atención" desc="">
-                    <ScheduleEditor businessId={s.businessId} />
-                  </Panel>
-                )}
+                <Panel title="Horarios de atención" desc="">
+                  <ScheduleEditor businessId={s.businessId} />
+                </Panel>
 
                 <Panel title="Vacaciones/Feriados (opcional)" desc="Marca días completos o rangos de horas en que este profesional no estará disponible.">
                   <BlockScheduler businessId={s.businessId} />
@@ -416,19 +406,9 @@ export default function SetupPage() {
 
           {section === 'schedule' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: '3rem', alignItems: 'start' }}>
-              {(staff?.timeSlots ?? pro.timeSlots) ? (
-                <Panel title="Horarios de atención" desc="">
-                  <div style={{ padding: '1rem', border: '1px solid var(--color-rim)', background: 'var(--color-surface)', fontSize: '.85rem', color: 'var(--color-ink-dim)', lineHeight: 1.7 }}>
-                    <span style={{ color: 'var(--color-gold)', fontWeight: 500 }}>Horarios configurados manualmente.</span>
-                    <br />
-                    Los slots de atención están definidos directamente en el sistema y no requieren configuración aquí.
-                  </div>
-                </Panel>
-              ) : (
-                <Panel title="Horarios de atención" desc="">
-                  <ScheduleEditor readOnly={!!staff && ownLocked} />
-                </Panel>
-              )}
+              <Panel title="Horarios de atención" desc="">
+                <ScheduleEditor readOnly={!!staff && ownLocked} />
+              </Panel>
 
               <Panel title="Vacaciones/Feriados (opcional)" desc="Cuando lo necesites, marca días completos o rangos de horas en que no estarás disponible — vacaciones, conferencias, feriados.">
                 <BlockScheduler readOnly={!!staff && ownLocked} />

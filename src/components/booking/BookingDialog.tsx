@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import ServiceSelector from './ServiceSelector'
 import CalendarPicker from './CalendarPicker'
 import ContactForm from './ContactForm'
@@ -119,8 +119,6 @@ export default function BookingDialog({ onClose, initialStaff }: Props) {
 
   const businessId = selectedStaff?.businessId ?? pro.businessId
   const phone = selectedStaff?.phone ?? pro.phone
-  const timeSlots = selectedStaff?.timeSlots ?? pro.timeSlots
-  const satTimeSlots = selectedStaff?.satTimeSlots ?? pro.satTimeSlots
 
   // Lock background scroll while the dialog is open so the overlay sits
   // fixed over everything (incl. fixed tab bars) without page scroll bleeding through.
@@ -613,8 +611,6 @@ export default function BookingDialog({ onClose, initialStaff }: Props) {
                   businessId={businessId}
                   serviceDurationMins={service?.durationMins}
                   view="calendar"
-                  timeSlots={timeSlots}
-                  satTimeSlots={satTimeSlots}
                   refreshKey={slotsRefresh}
                 />
               )}
@@ -663,8 +659,6 @@ export default function BookingDialog({ onClose, initialStaff }: Props) {
                     businessId={businessId}
                     serviceDurationMins={service?.durationMins}
                     view="times"
-                    timeSlots={timeSlots}
-                    satTimeSlots={satTimeSlots}
                     refreshKey={slotsRefresh}
                   />
                 </>

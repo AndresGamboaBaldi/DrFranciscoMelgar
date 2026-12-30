@@ -56,46 +56,16 @@ export interface StaffMember {
   /** Contraseña propia para entrar a /:slug/setup/:id */
   setupPassword?: string
 
-  /** Array manual de horarios disponibles. Si se define, sobreescribe la generación automática desde Supabase. */
-  timeSlots?: string[]
-  /** Slots del sábado. Si se define, reemplaza timeSlots solo los sábados. */
-  satTimeSlots?: string[]
-
   /** Servicios propios del staff. Si se define, reemplaza los servicios del profesional en el booking. */
   services?: ProService[]
 }
 
-/** Configuración del sistema de reservas */
-export interface BookingConfig {
-  /** Duración de cada slot en minutos (15 | 30 | 45 | 60) */
-  slotDuration: number
-
-  /**
-   * Horas mínimas de anticipación para reservar.
-   * 0 = sin restricción (puede reservar hoy mismo)
-   * 24 = debe reservar con al menos 24 horas de antelación
-   */
-  minAdvanceHours: number
-
-  /**
-   * Días laborables. 0=Dom, 1=Lun, 2=Mar, 3=Mié, 4=Jue, 5=Vie, 6=Sáb
-   * Ej: [1,2,3,4,5] = Lunes a Viernes
-   *     [1,2,3,4,5,6] = Lunes a Sábado
-   */
-  workDays: number[]
-
-  /** Horario general de trabajo */
-  workHours: { start: string; end: string } // 'HH:MM'
-
-  /** Horario especial del sábado (null = cerrado ese día aunque esté en workDays) */
-  satHours?: { start: string; end: string } | null
-
-  /** Horario especial del domingo */
-  sunHours?: { start: string; end: string } | null
-
-  /** Pausa del mediodía u otro break (null = sin pausa) */
-  breakHours?: { start: string; end: string } | null
-}
+/*
+ * NOTA · acá vivía `BookingConfig`, que modelaba el horario como un rango
+ * general con una pausa y dos excepciones sueltas para sábado y domingo. No
+ * alcanzaba para "los martes abro más tarde". Lo reemplaza `HorarioSemanal`
+ * en lib/horarios.ts, con los siete días explícitos.
+ */
 
 export interface Professional {
   // ── URL ─────────────────────────────────────────────────────
@@ -146,14 +116,13 @@ export interface Professional {
   /** Google Maps link — shown in hero as "Ubicación" button */
   mapUrl?: string
 
-  /**
-   * Array manual de horarios disponibles (e.g. ['09:00','09:30','10:00']).
-   * Si se define, CalendarPicker usa estos slots en lugar de generarlos
-   * automáticamente desde workHours + slotDuration en Supabase.
+  /*
+   * NOTA · acá había `timeSlots` / `satTimeSlots`, listas de horarios escritas
+   * a mano que pisaban la generación automática. Servían para los horarios
+   * irregulares, pero quedaban fuera del panel: cambiar una hora exigía tocar
+   * código y desplegar. Ahora eso se configura día por día desde el panel y
+   * vive en schedule_settings.week_schedule.
    */
-  timeSlots?: string[]
-  /** Slots del sábado. Si se define, reemplaza timeSlots solo los sábados. */
-  satTimeSlots?: string[]
 
   // ── Contacto ────────────────────────────────────────────────
   phone: string

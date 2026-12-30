@@ -1,18 +1,30 @@
 ﻿import { useState, useEffect } from 'react'
 import type { SelectedDate } from '../../types/booking'
-import type { BookingConfig } from '../../types/professional'
 import type { BlockedSlot, ScheduleSettings } from '../../lib/supabase'
 import { getBookedSlots, getMonthBlocks, getScheduleSettings } from '../../lib/supabase'
+import {
+  horarioDe, slotsDelDia, cierreDelDia, pausasDelDia, diaAbierto, minutos,
+  type HorarioSemanal,
+} from '../../lib/horarios'
 
-function settingsToConfig(s: ScheduleSettings): BookingConfig {
+/**
+ * Lo que el calendario necesita saber.
+ *
+ * El horario ya viene resuelto por `horarioDe`, que devuelve el de los siete
+ * días o el derivado de las columnas viejas si ese negocio todavía no se
+ * guardó desde el panel nuevo.
+ */
+interface Cfg {
+  horario: HorarioSemanal
+  slotDuration: number
+  minAdvanceHours: number
+}
+
+function settingsToConfig(s: ScheduleSettings): Cfg {
   return {
+    horario:         horarioDe(s),
     slotDuration:    s.slot_duration,
     minAdvanceHours: s.min_advance,
-    workDays:        s.work_days,
-    workHours:       { start: s.work_start, end: s.work_end },
-    satHours:        s.sat_start ? { start: s.sat_start, end: s.sat_end! } : undefined,
-    sunHours:        s.sun_start ? { start: s.sun_start, end: s.sun_end! } : undefined,
-    breakHours:      s.break_start ? { start: s.break_start, end: s.break_end! } : null,
   }
 }
 
@@ -27,33 +39,13 @@ interface Props {
   businessId: string
   serviceDurationMins?: number
   view?: 'calendar' | 'times' | 'both'
-  /** Override: lista manual de horarios desde professionals.ts. Si se define, omite la generación automática. */
-  timeSlots?: string[]
-  /** Override solo para sábados. Si se define, reemplaza timeSlots los sábados. */
-  satTimeSlots?: string[]
   /** Cambiar este número fuerza a re-consultar los slots ocupados (ej: tras una colisión de reserva). */
   refreshKey?: number
 }
 
 // ── Helpers ──────────────────────────────────────────────────
 
-function generateSlots(start: string, end: string, intervalMins: number): string[] {
-  const [sh, sm] = start.split(':').map(Number)
-  const [eh, em] = end.split(':').map(Number)
-  const endTotal = eh * 60 + em
-  const slots: string[] = []
-  let total = sh * 60 + sm
-  while (total < endTotal) {
-    slots.push(`${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`)
-    total += intervalMins
-  }
-  return slots
-}
-
-function timeToMins(t: string) {
-  const [h, m] = t.split(':').map(Number)
-  return h * 60 + m
-}
+const timeToMins = minutos
 
 /** Is a slot blocked by any of the day's block records? */
 function isSlotBlocked(slot: string, blocks: BlockedSlot[]): boolean {
@@ -81,19 +73,15 @@ function formatSelectedDate(d: SelectedDate): string {
   return `${DAYS_ES[dt.getDay()]} ${d.d} de ${MONTHS_ES[d.m]}`
 }
 
-function isDayUnavailable(y: number, m: number, d: number, cfg: BookingConfig, blocks: BlockedSlot[]): boolean {
-  const dt  = new Date(y, m, d)
-  const dow = dt.getDay()
+function isDayUnavailable(y: number, m: number, d: number, cfg: Cfg, blocks: BlockedSlot[]): boolean {
+  const dow = new Date(y, m, d).getDay()
 
-  if (!cfg.workDays.includes(dow)) return true
+  if (!diaAbierto(cfg.horario, dow)) return true
 
-  const hours = dow === 6 && cfg.satHours !== undefined ? cfg.satHours
-              : dow === 0 && cfg.sunHours !== undefined ? cfg.sunHours
-              : cfg.workHours
-  if (!hours) return true
-
-  // Block day if ALL its slots are too soon (works for both 0 and non-zero advance)
-  const slots = generateSlots(hours.start, hours.end, cfg.slotDuration)
+  // Día entero descartado si TODOS sus turnos ya pasaron o caen dentro de la
+  // anticipación mínima.
+  const slots = slotsDelDia(cfg.horario, dow, cfg.slotDuration)
+  if (slots.length === 0) return true
   const allTooSoon = slots.every(slot => {
     const [sh, sm] = slot.split(':').map(Number)
     return new Date(y, m, d, sh, sm).getTime() < Date.now() + cfg.minAdvanceHours * 3600000
@@ -110,7 +98,7 @@ function isDayUnavailable(y: number, m: number, d: number, cfg: BookingConfig, b
 // ─────────────────────────────────────────────────────────────
 
 /** Returns the first month (as Date) that has at least one available day */
-function findFirstAvailableMonth(cfg: BookingConfig): Date {
+function findFirstAvailableMonth(cfg: Cfg): Date {
   let y = TODAY.getFullYear()
   let m = TODAY.getMonth()
   for (let attempt = 0; attempt < 13; attempt++) {
@@ -123,13 +111,13 @@ function findFirstAvailableMonth(cfg: BookingConfig): Date {
   return new Date(y, m, 1)
 }
 
-export default function CalendarPicker({ selectedDate, selectedTime, onDateChange, onTimeChange, businessId, serviceDurationMins, view = 'both', timeSlots: manualSlots, satTimeSlots: manualSatSlots, refreshKey = 0 }: Props) {
+export default function CalendarPicker({ selectedDate, selectedTime, onDateChange, onTimeChange, businessId, serviceDurationMins, view = 'both', refreshKey = 0 }: Props) {
   const [calMonth, setCalMonth]     = useState(() => selectedDate ? new Date(selectedDate.y, selectedDate.m, 1) : new Date())
   const [bookedSlots, setBooked]      = useState<string[]>([])
   const [bookedSlotsDate, setBookedSlotsDate] = useState<string | null>(null)
   const [monthBlocks, setBlocks]      = useState<BlockedSlot[]>([])
   const [dayBlocks, setDayBlocks]     = useState<BlockedSlot[]>([])
-  const [dbCfg, setDbCfg]             = useState<BookingConfig | null>(null)
+  const [dbCfg, setDbCfg]             = useState<Cfg | null>(null)
   const [cfgLoading, setCfgLoading]   = useState(true)
 
   // cfg is only non-null after DB settings load
@@ -208,73 +196,43 @@ export default function CalendarPicker({ selectedDate, selectedTime, onDateChang
   }
 
   // From here cfg is guaranteed non-null
-  const getSlots = (sd: SelectedDate) => {
-    const dow = new Date(sd.y, sd.m, sd.d).getDay()
-    if (dow === 6 && manualSatSlots && manualSatSlots.length > 0) return manualSatSlots
-    if (manualSlots && manualSlots.length > 0) return manualSlots
-    const hrs = dow===6 && cfg.satHours!==undefined ? cfg.satHours
-              : dow===0 && cfg.sunHours!==undefined ? cfg.sunHours
-              : cfg.workHours
-    if (!hrs) return []
-    const slots = generateSlots(hrs.start, hrs.end, cfg.slotDuration)
-    if (!cfg.breakHours) return slots
-    const bStart = timeToMins(cfg.breakHours.start)
-    const bEnd   = timeToMins(cfg.breakHours.end)
-    return slots.filter(s => {
-      const sm = timeToMins(s)
-      return sm < bStart || sm >= bEnd
-    })
-  }
+  const getSlots = (sd: SelectedDate) =>
+    slotsDelDia(cfg.horario, new Date(sd.y, sd.m, sd.d).getDay(), cfg.slotDuration)
 
-  const lacksSpace = (slot: string, allSlots: string[], blocked: string[], adminBlocks: BlockedSlot[]) => {
+  /**
+   * ¿Un servicio más largo que un turno entra empezando acá?
+   *
+   * Se comprueba por rango de tiempo y no contando posiciones del array: con
+   * horarios manuales los turnos no son parejos —de 10:00 el siguiente es
+   * 11:00— y contar casilleros daba por libre una hora que no existía.
+   */
+  const lacksSpace = (slot: string, _allSlots: string[], blocked: string[], adminBlocks: BlockedSlot[]) => {
     const svcMins = serviceDurationMins ?? cfg.slotDuration
     if (svcMins <= cfg.slotDuration) return false
 
+    const dow       = selectedDate ? new Date(selectedDate.y, selectedDate.m, selectedDate.d).getDay() : 1
     const startMins = timeToMins(slot)
     const endMins   = startMins + svcMins
 
-    // For manual slots: check by actual time range, not array indices.
-    // This correctly catches services that span across a break or past end of day.
-    if (manualSlots && manualSlots.length > 0) {
-      // Overlaps with break?
-      if (cfg.breakHours) {
-        const bStart = timeToMins(cfg.breakHours.start)
-        const bEnd   = timeToMins(cfg.breakHours.end)
-        if (startMins < bEnd && endMins > bStart) return true
-      }
-      // Past end of work day (last slot + slot duration)?
-      const lastSlotMins = timeToMins(allSlots[allSlots.length - 1])
-      if (endMins > lastSlotMins + cfg.slotDuration) return true
-      // Any booked appointment overlaps the service window?
-      for (const b of blocked) {
-        const bMins = timeToMins(b)
-        if (bMins >= startMins && bMins < endMins) return true
-      }
-      // Any admin block overlaps?
-      for (const ab of adminBlocks) {
-        if (!ab.start_time || !ab.end_time) return true
-        const abStart = timeToMins(ab.start_time)
-        const abEnd   = timeToMins(ab.end_time)
-        if (startMins < abEnd && endMins > abStart) return true
-      }
-      return false
+    // ¿Pisa alguna pausa del día?
+    for (const p of pausasDelDia(cfg.horario, dow)) {
+      if (startMins < timeToMins(p.hasta) && endMins > timeToMins(p.desde)) return true
     }
 
-    // Auto-generated slots: check break + end-of-day by time range, then consecutive slots
-    if (cfg.breakHours) {
-      const bStart = timeToMins(cfg.breakHours.start)
-      const bEnd   = timeToMins(cfg.breakHours.end)
-      if (startMins < bEnd && endMins > bStart) return true
-    }
-    const lastSlotMins = timeToMins(allSlots[allSlots.length - 1])
-    if (endMins > lastSlotMins + cfg.slotDuration) return true
+    // ¿Se pasa de la hora de cierre?
+    const cierre = cierreDelDia(cfg.horario, dow, cfg.slotDuration)
+    if (cierre !== null && endMins > cierre) return true
 
-    const slotsNeeded = Math.ceil(svcMins / cfg.slotDuration)
-    const idx = allSlots.indexOf(slot)
-    for (let i = 0; i < slotsNeeded; i++) {
-      const s = allSlots[idx + i]
-      if (!s) return true
-      if (blocked.includes(s) || isSlotBlocked(s, adminBlocks)) return true
+    // ¿Alguna cita ya reservada cae dentro de la ventana del servicio?
+    for (const b of blocked) {
+      const bMins = timeToMins(b)
+      if (bMins > startMins && bMins < endMins) return true
+    }
+
+    // ¿Algún bloqueo del administrador se superpone?
+    for (const ab of adminBlocks) {
+      if (!ab.start_time || !ab.end_time) return true
+      if (startMins < timeToMins(ab.end_time) && endMins > timeToMins(ab.start_time)) return true
     }
     return false
   }
