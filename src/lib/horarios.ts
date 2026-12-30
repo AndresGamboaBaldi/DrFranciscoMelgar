@@ -65,11 +65,11 @@ export function horarioPorDefecto(): HorarioSemanal {
 }
 
 /**
- * Horas de un día concreto.
+ * Horas a las que se puede empezar una cita ese día.
  *
- * En modo rango se generan dentro de cada tramo; la pausa del mediodía es,
- * simplemente, el hueco entre un tramo y el siguiente. En modo manual se
- * devuelve la lista cargada, ordenada y sin repetidos.
+ * En modo rango se generan cada `slotDuration` dentro de cada tramo; la pausa
+ * del mediodía es, simplemente, el hueco entre un tramo y el siguiente. En modo
+ * manual se devuelve la lista cargada, ordenada y sin repetidos.
  */
 export function slotsDelDia(h: HorarioSemanal, dow: number, slotDuration: number): string[] {
   const dia = h.dias[dow]

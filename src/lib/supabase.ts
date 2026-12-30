@@ -403,19 +403,42 @@ export interface ScheduleSettings {
 
 const scheduleSettingsCache = new Map<string, Promise<ScheduleSettings | null>>()
 
+const CAMPOS_HORARIO =
+  'business_id,work_days,work_start,work_end,sat_start,sat_end,sun_start,sun_end,break_start,break_end,slot_duration,min_advance,allow_cancel,require_payment,qr_image_url,payment_percentage'
+
+/**
+ * Lee la configuración de horarios de un negocio.
+ *
+ * Pide `week_schedule` y, si esa columna todavía no existe, reintenta sin ella.
+ * Sin ese respaldo el orden de despliegue sería una trampa: publicar el front
+ * antes de correr migration_horario_por_dia.sql hace que el select entero
+ * devuelva 42703 y TODAS las páginas de reserva — no solo las que usan el
+ * horario nuevo — muestren "Horarios aún no configurados".
+ */
 export async function getScheduleSettings(businessId: string): Promise<ScheduleSettings | null> {
   if (!supabase) return null
   const cached = scheduleSettingsCache.get(businessId)
   if (cached) return cached
 
-  const promise = supabase
-    .from('schedule_settings')
-    .select(
-      'business_id,week_schedule,work_days,work_start,work_end,sat_start,sat_end,sun_start,sun_end,break_start,break_end,slot_duration,min_advance,allow_cancel,require_payment,qr_image_url,payment_percentage',
-    )
-    .eq('business_id', businessId)
-    .maybeSingle()
-    .then(({ data }) => data as ScheduleSettings | null) as Promise<ScheduleSettings | null>
+  const leer = async (conHorarioNuevo: boolean) => {
+    const { data, error } = await supabase!
+      .from('schedule_settings')
+      .select(conHorarioNuevo ? `${CAMPOS_HORARIO},week_schedule` : CAMPOS_HORARIO)
+      .eq('business_id', businessId)
+      .maybeSingle()
+    return { data: data as ScheduleSettings | null, error }
+  }
+
+  const promise = (async () => {
+    const primero = await leer(true)
+    // 42703 = undefined_column. Cualquier otro error se trata como "sin datos",
+    // igual que antes.
+    if (primero.error?.code === '42703') {
+      const segundo = await leer(false)
+      return segundo.data
+    }
+    return primero.data
+  })()
 
   scheduleSettingsCache.set(businessId, promise)
   setTimeout(() => scheduleSettingsCache.delete(businessId), CACHE_TTL)
